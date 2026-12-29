@@ -1,0 +1,34 @@
+From 18c75279ed646f517ed35b960f1a2d676a085305 Mon Sep 17 00:00:00 2001
+From: Release Radar <release-radar@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 13:33:45 +0800
+Subject: [PATCH] Keep the cover picture out of the saved session
+
+Starting the last book from the phone crashed the app on every try once the
+login token had been renewed while that book was loaded: the renewal saves the
+device record, and with it the session's decoded cover. The record's serialiser
+stores private fields too, so what came back after a restart was a Bitmap with
+the native pointer of the process that saved it, and handing it to the media
+session killed the app.
+
+The field is now transient, so it is never stored; records that already hold one
+still load, without it.
+
+diff --git a/android/app/src/main/java/com/audiobookshelf/app/data/PlaybackSession.kt b/android/app/src/main/java/com/audiobookshelf/app/data/PlaybackSession.kt
+index 3321e13..59141a7 100644
+--- a/android/app/src/main/java/com/audiobookshelf/app/data/PlaybackSession.kt
++++ b/android/app/src/main/java/com/audiobookshelf/app/data/PlaybackSession.kt
+@@ -228,7 +228,11 @@ class PlaybackSession(
+   }
+ 
+   /** Bitmap for the cover art, once resolved */
++  // Release Radar fork: @Transient keeps it out of the device db. The db's serialiser stores private fields too, and a
++  // Bitmap read back after a restart is only the dead native pointer of the process that saved it: handing that to the
++  // media session killed the app every time the last book was started from the phone
+   @JsonIgnore
++  @Transient
+   private var resolvedCoverBitmap: Bitmap? = null
+ 
+   /**
+-- 
+2.45.2.windows.1
+
